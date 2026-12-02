@@ -1,0 +1,1429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Drone Light Show — HD Portrait</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Montserrat:wght@300;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #020309;
+      font-family: 'Montserrat', sans-serif;
+      color: #fff;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Message positioned cleanly above the city skyline */
+    #messageContainer {
+      position: fixed;
+      left: 50%;
+      bottom: calc(min(13vh, 115px) + 22px);
+      transform: translateX(-50%) translateY(14px);
+      width: min(88vw, 660px);
+      text-align: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 2.2s ease, transform 2.2s ease;
+      z-index: 10;
+    }
+
+    #messageContainer.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    #messageText {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-style: italic;
+      font-size: clamp(1.08rem, 2.6vw, 1.55rem);
+      line-height: 1.55;
+      letter-spacing: 0.04em;
+      color: rgba(255, 240, 224, 0.95);
+      text-shadow:
+        0 2px 14px rgba(2, 3, 12, 0.95),
+        0 0 18px rgba(255, 195, 150, 0.45);
+      white-space: pre-line;
+    }
+
+    /* Start Overlay */
+    #startOverlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(16, 18, 44, 0.82), rgba(2, 3, 10, 0.96));
+      backdrop-filter: blur(10px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      z-index: 30;
+      transition: opacity 0.9s ease, visibility 0.9s ease;
+      padding: 24px;
+      text-align: center;
+    }
+
+    #startOverlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .start-title {
+      font-size: clamp(1.4rem, 4vw, 2.2rem);
+      font-weight: 300;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      color: #ffe5cc;
+      text-shadow: 0 0 24px rgba(255, 190, 140, 0.45);
+    }
+
+    .start-sub {
+      font-size: 0.9rem;
+      color: rgba(255, 255, 255, 0.68);
+      max-width: 360px;
+      line-height: 1.5;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 8px;
+    }
+
+    .btn-primary {
+      padding: 13px 28px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 210, 170, 0.6);
+      background: linear-gradient(135deg, rgba(255, 192, 145, 0.26), rgba(255, 132, 142, 0.18));
+      color: #fff4e9;
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 500;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 0 26px rgba(255, 180, 130, 0.25);
+      transition: transform 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      background: linear-gradient(135deg, rgba(255, 192, 145, 0.4), rgba(255, 132, 142, 0.3));
+    }
+
+    .btn-secondary {
+      padding: 13px 20px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      background: rgba(255, 255, 255, 0.06);
+      color: rgba(255, 255, 255, 0.9);
+      font-family: inherit;
+      font-size: 0.8rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    /* Corner Controls */
+    #controls {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      display: flex;
+      gap: 8px;
+      z-index: 20;
+    }
+
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(10, 12, 28, 0.55);
+      backdrop-filter: blur(8px);
+      color: #ffe6cf;
+      font-size: 1rem;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: background 0.2s ease, transform 0.2s ease;
+    }
+
+    .icon-btn:hover {
+      background: rgba(255, 190, 140, 0.22);
+      transform: scale(1.06);
+    }
+
+    /* Customize Drawer */
+    #settingsPanel {
+      position: fixed;
+      top: 0;
+      right: 0;
+      width: min(92vw, 360px);
+      height: 100%;
+      background: rgba(8, 10, 22, 0.95);
+      backdrop-filter: blur(18px);
+      border-left: 1px solid rgba(255, 200, 160, 0.18);
+      padding: 22px 18px 28px;
+      overflow-y: auto;
+      z-index: 40;
+      transform: translateX(105%);
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #settingsPanel.open {
+      transform: translateX(0);
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .panel-header h2 {
+      font-size: 0.95rem;
+      font-weight: 500;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #ffe0c4;
+    }
+
+    .field {
+      margin-bottom: 14px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.72rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.72);
+      margin-bottom: 6px;
+    }
+
+    .field input[type="text"],
+    .field textarea,
+    .field select {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.06);
+      color: #fff;
+      font-family: inherit;
+      font-size: 0.86rem;
+      outline: none;
+    }
+
+    .field select option {
+      background: #101326;
+      color: #fff;
+    }
+
+    .field textarea {
+      min-height: 70px;
+      resize: vertical;
+    }
+
+    .field input[type="file"] {
+      width: 100%;
+      font-size: 0.8rem;
+      color: rgba(255, 255, 255, 0.75);
+    }
+
+    .field input[type="range"] {
+      width: 100%;
+      accent-color: #ffbe98;
+    }
+
+    .hint {
+      font-size: 0.7rem;
+      color: rgba(255, 255, 255, 0.48);
+      margin-top: 4px;
+      line-height: 1.4;
+    }
+
+    .panel-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 12px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="skyCanvas"></canvas>
+
+  <div id="messageContainer">
+    <p id="messageText"></p>
+  </div>
+
+  <div id="startOverlay">
+    <div class="start-title">2nd JAN 2003</div>
+    <p class="start-sub">It tooks me 15 days to make this in my free time..I can't gave anything except this btw Happy Birthday.click below </p>
+    <div class="btn-row">
+      <button class="btn-primary" id="startBtn">Launch Show</button>
+    </div>
+  </div>
+
+  <div id="controls">
+    <button class="icon-btn" id="musicToggleBtn" title="Mute / Unmute Music">🔊</button>
+    <button class="icon-btn" id="replayBtn" title="Replay Show">↻</button>
+  </div>
+
+  <aside id="settingsPanel">
+    <div class="panel-header">
+      <h2>Customize Show</h2>
+      <button class="icon-btn" id="closeSettingsBtn" style="width:32px;height:32px;">✕</button>
+    </div>
+
+    <div class="field">
+      <label>Custom Portrait Photo</label>
+      <input type="file" id="imageUpload" accept="image/*" />
+    </div>
+
+    <div class="field">
+      <label>Background Music (MP3 / M4A)</label>
+      <input type="file" id="musicUpload" accept="audio/*" />
+    </div>
+
+    <div class="field">
+      <label>Drone Title / Name</label>
+      <input type="text" id="nameInput" maxlength="50" placeholder="e.g. HAPPY BIRTHDAY | DIBA" />
+      <p class="hint">Use "|" for a custom line break.</p>
+    </div>
+
+    <div class="field">
+      <label>Message Below Name</label>
+      <textarea id="messageInput" placeholder="Write your message here..."></textarea>
+    </div>
+
+    <div class="field">
+      <label>Drone Color Style</label>
+      <select id="colorModeSelect">
+        <option value="color">True Photo Colors (Clearest Face)</option>
+        <option value="gold">Classic Warm Gold (Viral Video Look)</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label>Portrait Rendering Style</label>
+      <select id="modeSelect">
+        <option value="photo">HD Shaded Portrait (Best for Photos)</option>
+        <option value="contrast">High-Contrast Chiaroscuro (Bold Face)</option>
+        <option value="sketch">Crisp Outline Sketch (Busy Backgrounds)</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label>Shadow Cutoff: <span id="thresholdVal">15</span>%</label>
+      <input type="range" id="thresholdSlider" min="4" max="60" value="15" />
+      <p class="hint">Increase to remove dark background clutter; decrease to reveal softer details.</p>
+    </div>
+
+    <div class="field">
+      <label>Face Zoom: <span id="zoomVal">1.10</span>x</label>
+      <input type="range" id="zoomSlider" min="1.0" max="2.2" step="0.05" value="1.10" />
+      <p class="hint">Zoom in slightly so the face fills more of the sky.</p>
+    </div>
+
+    <div class="panel-actions">
+      <button class="btn-secondary" id="previewBtn" style="width:100%;">
+        Instant Preview (Skip Intro)
+      </button>
+      <button class="btn-primary" id="applyBtn" style="width:100%;">
+        Launch Full Show
+      </button>
+    </div>
+  </aside>
+
+  <audio id="bgMusic" loop preload="auto"></audio>
+
+  <script>
+    /* ============================================================
+       EASY CONFIGURATION (Edit these values when hosting online)
+       ============================================================ */
+    const CONFIG = {
+      imageSrc: "pic.jpg",             // e.g. "photo.jpg"
+      musicSrc: "song.m4a",             // e.g. "song.m4a" or "song.mp3"
+      name: "HAPPY BIRTHDAY\nDIBA",
+      message: "Even in a sky full of stars,\nmy eyes still find only you. ~ A",
+      colorMode: "gold",        // "color" (clearest face) or "gold" (classic warm gold)
+      mode: "photo",            // "photo" | "contrast" | "sketch"
+      threshold: 15,            // 4 to 60 (higher removes darker background pixels)
+      photoZoom: 1.10,          // 1.0 to 2.2 (crops closer onto the face)
+      hideSettingsButton: true  // Set to true before sharing your final hosted link
+    };
+
+    /* ============================================================
+       DOM & CANVAS SETUP
+       ============================================================ */
+    const canvas = document.getElementById("skyCanvas");
+    const ctx = canvas.getContext("2d", { alpha: false });
+
+    const startOverlay = document.getElementById("startOverlay");
+    const startBtn = document.getElementById("startBtn");
+    const openSetupBtn = document.getElementById("openSetupBtn");
+    const messageContainer = document.getElementById("messageContainer");
+    const messageText = document.getElementById("messageText");
+    const bgMusic = document.getElementById("bgMusic");
+
+    const musicToggleBtn = document.getElementById("musicToggleBtn");
+    const replayBtn = document.getElementById("replayBtn");
+    const settingsBtn = document.getElementById("settingsBtn");
+    const settingsPanel = document.getElementById("settingsPanel");
+    const closeSettingsBtn = document.getElementById("closeSettingsBtn");
+
+    const imageUpload = document.getElementById("imageUpload");
+    const musicUpload = document.getElementById("musicUpload");
+    const nameInput = document.getElementById("nameInput");
+    const messageInput = document.getElementById("messageInput");
+    const colorModeSelect = document.getElementById("colorModeSelect");
+    const modeSelect = document.getElementById("modeSelect");
+    const thresholdSlider = document.getElementById("thresholdSlider");
+    const thresholdVal = document.getElementById("thresholdVal");
+    const zoomSlider = document.getElementById("zoomSlider");
+    const zoomVal = document.getElementById("zoomVal");
+    const previewBtn = document.getElementById("previewBtn");
+    const applyBtn = document.getElementById("applyBtn");
+
+    if (CONFIG.hideSettingsButton) {
+      if (settingsBtn) settingsBtn.style.display = "none";
+      if (openSetupBtn) openSetupBtn.style.display = "none";
+    }
+
+    nameInput.value = CONFIG.name.replace(/\n/g, " | ");
+    messageInput.value = CONFIG.message;
+    colorModeSelect.value = CONFIG.colorMode;
+    modeSelect.value = CONFIG.mode;
+    thresholdSlider.value = CONFIG.threshold;
+    thresholdVal.textContent = CONFIG.threshold;
+    zoomSlider.value = CONFIG.photoZoom;
+    zoomVal.textContent = CONFIG.photoZoom.toFixed(2);
+    messageText.textContent = CONFIG.message;
+
+    let W = window.innerWidth;
+    let H = window.innerHeight;
+    let DPR = Math.min(window.devicePixelRatio || 1, 3);
+
+    let stars = [];
+    let buildings = [];
+    let fireworks = [];
+    let sparks = [];
+    let drones = [];
+    let skyGradient = null;
+
+    let loadedImage = null;
+    let showStarted = false;
+    let showStartTime = 0;
+    let isMuted = false;
+    let nextFireworkTime = 0;
+
+    // Show Timeline (seconds)
+    const T_WAVE_END = 3.0;
+    const T_SPHERE_END = 8.0;
+    const T_SCATTER_END = 9.1;
+    const T_MORPH_END = 12.2;
+
+    /* ============================================================
+       PRE-RENDERED OPTICAL LED GLOW SPRITES
+       ============================================================ */
+    function createGlowSprite(r, g, b, coreStop = 0.22, midAlpha = 0.30) {
+      const size = 64;
+      const half = size / 2;
+      const c = document.createElement("canvas");
+      c.width = size;
+      c.height = size;
+      const gctx = c.getContext("2d");
+
+      const grad = gctx.createRadialGradient(half, half, 0, half, half, half);
+      grad.addColorStop(0.0, "rgba(255, 255, 255, 1)");
+      grad.addColorStop(coreStop, `rgba(255, ${Math.min(255, g + 30)}, ${Math.min(255, b + 35)}, 0.94)`);
+      grad.addColorStop(coreStop + 0.16, `rgba(${r}, ${g}, ${b}, ${midAlpha})`);
+      grad.addColorStop(0.68, `rgba(${r}, ${g}, ${b}, 0.06)`);
+      grad.addColorStop(1.0, `rgba(${r}, ${g}, ${b}, 0)`);
+
+      gctx.fillStyle = grad;
+      gctx.fillRect(0, 0, size, size);
+      return c;
+    }
+
+    const SPRITES = {
+      text: createGlowSprite(255, 218, 178, 0.30, 0.26),
+      portraitGold: createGlowSprite(255, 206, 158, 0.28, 0.22),
+      sphereGold: createGlowSprite(255, 204, 156, 0.18, 0.34),
+      spherePeach: createGlowSprite(255, 182, 148, 0.18, 0.34),
+      sphereIvory: createGlowSprite(255, 232, 208, 0.18, 0.34),
+      fw: [
+        createGlowSprite(255, 186, 142, 0.18, 0.34),
+        createGlowSprite(214, 156, 255, 0.18, 0.34),
+        createGlowSprite(136, 224, 245, 0.18, 0.34),
+        createGlowSprite(255, 212, 118, 0.18, 0.34),
+        createGlowSprite(255, 148, 178, 0.18, 0.34)
+      ]
+    };
+
+    const SPHERE_SPRITES = [SPRITES.sphereGold, SPRITES.spherePeach, SPRITES.sphereIvory];
+
+    function resize() {
+      W = window.innerWidth;
+      H = window.innerHeight;
+      DPR = Math.min(window.devicePixelRatio || 1, 3);
+      canvas.width = Math.floor(W * DPR);
+      canvas.height = Math.floor(H * DPR);
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+      skyGradient = ctx.createLinearGradient(0, 0, 0, H);
+      skyGradient.addColorStop(0, "#020309");
+      skyGradient.addColorStop(0.56, "#060818");
+      skyGradient.addColorStop(0.86, "#0f122b");
+      skyGradient.addColorStop(1, "#181736");
+
+      buildStars();
+      buildCitySkyline();
+      if (drones.length > 0) {
+        buildDroneShow();
+      }
+    }
+
+    /* ============================================================
+       NIGHT SKY & CITY SKYLINE
+       ============================================================ */
+    function buildStars() {
+      stars = [];
+      const count = Math.floor((W * H) / 9500);
+      for (let i = 0; i < count; i++) {
+        stars.push({
+          x: Math.random() * W,
+          y: Math.random() * H * 0.80,
+          r: Math.random() * 1.15 + 0.25,
+          phase: Math.random() * Math.PI * 2,
+          speed: Math.random() * 1.4 + 0.4
+        });
+      }
+    }
+
+    function buildCitySkyline() {
+      buildings = [];
+      let x = -12;
+      const baseMaxH = Math.min(H * 0.125, 108);
+
+      while (x < W + 40) {
+        const bw = 24 + Math.random() * 42;
+        const bh = 26 + Math.random() * baseMaxH;
+        const windows = [];
+
+        const cols = Math.max(2, Math.floor((bw - 10) / 8));
+        const rows = Math.max(2, Math.floor((bh - 10) / 10));
+
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            if (Math.random() < 0.28) {
+              windows.push({
+                rx: 5 + c * 8,
+                ry: 6 + r * 10,
+                warm: Math.random() < 0.74,
+                alpha: 0.28 + Math.random() * 0.52
+              });
+            }
+          }
+        }
+
+        const isTall = bh > baseMaxH * 0.72;
+        buildings.push({
+          x,
+          w: bw,
+          h: bh,
+          antenna: isTall && Math.random() < 0.45 ? 10 + Math.random() * 16 : 0,
+          beaconPhase: Math.random() * Math.PI * 2,
+          windows
+        });
+        x += bw - 2 + Math.random() * 5;
+      }
+    }
+
+    function drawSkyAndStars(time) {
+      ctx.fillStyle = skyGradient;
+      ctx.fillRect(0, 0, W, H);
+
+      const haze = ctx.createRadialGradient(W * 0.5, H * 0.96, 10, W * 0.5, H * 0.96, Math.max(W, H) * 0.55);
+      haze.addColorStop(0, "rgba(75, 68, 130, 0.18)");
+      haze.addColorStop(1, "rgba(10, 12, 30, 0)");
+      ctx.fillStyle = haze;
+      ctx.fillRect(0, H * 0.45, W, H * 0.55);
+
+      for (const s of stars) {
+        const twinkle = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(time * s.speed + s.phase));
+        ctx.fillStyle = `rgba(225, 234, 255, ${twinkle * 0.62})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawCitySkyline(time) {
+      for (const b of buildings) {
+        const topY = H - b.h;
+        ctx.fillStyle = "#05060f";
+        ctx.fillRect(b.x, topY, b.w, b.h + 4);
+
+        ctx.fillStyle = "rgba(140, 150, 220, 0.09)";
+        ctx.fillRect(b.x, topY, b.w, 1.2);
+
+        if (b.antenna > 0) {
+          const ax = b.x + b.w * 0.5;
+          ctx.strokeStyle = "#0b0d1d";
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.moveTo(ax, topY);
+          ctx.lineTo(ax, topY - b.antenna);
+          ctx.stroke();
+
+          const blink = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(time * 2.2 + b.beaconPhase));
+          ctx.fillStyle = `rgba(255, 70, 90, ${blink * 0.75})`;
+          ctx.beginPath();
+          ctx.arc(ax, topY - b.antenna, 1.35, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        for (const win of b.windows) {
+          ctx.fillStyle = win.warm
+            ? `rgba(255, 214, 150, ${win.alpha})`
+            : `rgba(175, 210, 255, ${win.alpha * 0.78})`;
+          ctx.fillRect(b.x + win.rx, topY + win.ry, 2.8, 4.2);
+        }
+      }
+    }
+
+    /* ============================================================
+       SMOOTH FIREWORKS ENGINE
+       ============================================================ */
+    function launchFirework() {
+      const side = Math.random() < 0.5 ? 0 : 1;
+      const startX = side === 0
+        ? W * (0.05 + Math.random() * 0.20)
+        : W * (0.75 + Math.random() * 0.20);
+
+      fireworks.push({
+        x: startX,
+        y: H - 16,
+        vx: (Math.random() - 0.5) * 1.0,
+        vy: -(7.2 + Math.random() * 3.8),
+        targetY: H * (0.14 + Math.random() * 0.32),
+        spriteIdx: Math.floor(Math.random() * SPRITES.fw.length),
+        trail: []
+      });
+    }
+
+    function explodeFirework(fw) {
+      const count = 44 + Math.floor(Math.random() * 20);
+      const ringSpeed = 1.5 + Math.random() * 1.5;
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.14;
+        const speed = ringSpeed * (0.45 + Math.random() * 0.85);
+        sparks.push({
+          x: fw.x,
+          y: fw.y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: 1,
+          decay: 0.011 + Math.random() * 0.011,
+          sprite: SPRITES.fw[fw.spriteIdx],
+          radius: 4.5 + Math.random() * 3.2
+        });
+      }
+    }
+
+    function updateAndDrawFireworks(now) {
+      if (now > nextFireworkTime) {
+        launchFirework();
+        nextFireworkTime = now + 1200 + Math.random() * 1800;
+      }
+
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+
+      for (let i = fireworks.length - 1; i >= 0; i--) {
+        const fw = fireworks[i];
+        fw.trail.push({ x: fw.x, y: fw.y });
+        if (fw.trail.length > 9) fw.trail.shift();
+
+        fw.x += fw.vx;
+        fw.y += fw.vy;
+        fw.vy += 0.055;
+
+        for (let t = 0; t < fw.trail.length; t++) {
+          const p = fw.trail[t];
+          const ratio = (t + 1) / fw.trail.length;
+          ctx.globalAlpha = ratio * 0.48;
+          const r = 3.4 * ratio;
+          ctx.drawImage(SPRITES.sphereGold, p.x - r, p.y - r, r * 2, r * 2);
+        }
+
+        if (fw.y <= fw.targetY || fw.vy >= -0.7) {
+          explodeFirework(fw);
+          fireworks.splice(i, 1);
+        }
+      }
+
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const sp = sparks[i];
+        sp.x += sp.vx;
+        sp.y += sp.vy;
+        sp.vx *= 0.972;
+        sp.vy = sp.vy * 0.972 + 0.028;
+        sp.life -= sp.decay;
+
+        if (sp.life <= 0) {
+          sparks.splice(i, 1);
+          continue;
+        }
+
+        ctx.globalAlpha = Math.max(0, sp.life * 0.72);
+        const r = sp.radius * (0.55 + sp.life * 0.45);
+        ctx.drawImage(sp.sprite, sp.x - r, sp.y - r, r * 2, r * 2);
+      }
+
+      ctx.restore();
+    }
+
+    /* ============================================================
+       HD SHADED PORTRAIT ENGINE (UNSHARP MASK + VARIABLE HALFTONE)
+       ============================================================ */
+    function getPortraitLayout() {
+      const portraitSize = Math.min(W * 0.76, H * 0.42, 410);
+      const originX = W / 2 - portraitSize / 2;
+      const originY = H * 0.075;
+      return { portraitSize, originX, originY };
+    }
+
+    function createFallbackPortraitCanvas() {
+      const c = document.createElement("canvas");
+      c.width = 260;
+      c.height = 260;
+      const g = c.getContext("2d");
+      g.fillStyle = "#000";
+      g.fillRect(0, 0, 260, 260);
+
+      g.strokeStyle = "#ffd9b8";
+      g.lineWidth = 5;
+      g.beginPath();
+      g.arc(130, 118, 72, Math.PI * 0.85, Math.PI * 2.15);
+      g.stroke();
+
+      g.beginPath();
+      g.moveTo(64, 134);
+      g.quadraticCurveTo(46, 188, 70, 236);
+      g.moveTo(196, 134);
+      g.quadraticCurveTo(214, 188, 190, 236);
+      g.stroke();
+
+      const faceGrad = g.createRadialGradient(125, 118, 8, 130, 126, 58);
+      faceGrad.addColorStop(0, "#ffe8d4");
+      faceGrad.addColorStop(0.62, "#b58d72");
+      faceGrad.addColorStop(1, "#141010");
+      g.fillStyle = faceGrad;
+      g.beginPath();
+      g.ellipse(130, 126, 48, 60, 0, 0, Math.PI * 2);
+      g.fill();
+
+      g.fillStyle = "#080608";
+      g.beginPath();
+      g.ellipse(112, 118, 7, 4, 0, 0, Math.PI * 2);
+      g.ellipse(148, 118, 7, 4, 0, 0, Math.PI * 2);
+      g.fill();
+
+      g.strokeStyle = "#fff1e4";
+      g.lineWidth = 2.6;
+      g.beginPath();
+      g.arc(130, 140, 17, 0.2 * Math.PI, 0.8 * Math.PI);
+      g.stroke();
+
+      return c;
+    }
+
+    function applyUnsharpMask(lumArr, w, h, amount) {
+      const blur = new Float32Array(w * h);
+      const r = 2;
+      for (let y = r; y < h - r; y++) {
+        for (let x = r; x < w - r; x++) {
+          let sum = 0;
+          for (let dy = -r; dy <= r; dy++) {
+            const row = (y + dy) * w;
+            for (let dx = -r; dx <= r; dx++) {
+              sum += lumArr[row + x + dx];
+            }
+          }
+          blur[y * w + x] = sum / 25;
+        }
+      }
+
+      const out = new Float32Array(w * h);
+      for (let i = 0; i < lumArr.length; i++) {
+        const val = lumArr[i] + (lumArr[i] - blur[i]) * amount;
+        out[i] = Math.max(0, Math.min(1, val));
+      }
+      return out;
+    }
+
+    function extractPortraitPoints(sourceImg, mode, thresholdPct, zoom, colorMode) {
+      const sampleW = 190;
+      const sampleH = 190;
+      const off = document.createElement("canvas");
+      off.width = sampleW;
+      off.height = sampleH;
+      const octx = off.getContext("2d", { willReadFrequently: true });
+
+      const iw = sourceImg.width || sourceImg.naturalWidth;
+      const ih = sourceImg.height || sourceImg.naturalHeight;
+      const baseSide = Math.min(iw, ih);
+      const cropSide = baseSide / Math.max(1, zoom);
+      const sx = (iw - cropSide) / 2;
+      // Keep crop biased gently toward the upper-center where faces usually sit
+      const sy = Math.max(0, (ih - cropSide) * 0.34);
+
+      octx.drawImage(sourceImg, sx, sy, cropSide, cropSide, 0, 0, sampleW, sampleH);
+
+      const imgData = octx.getImageData(0, 0, sampleW, sampleH).data;
+      const rawLum = new Float32Array(sampleW * sampleH);
+
+      // Find 2nd and 98th percentile luminance for robust auto-contrast
+      const hist = new Uint32Array(256);
+      for (let i = 0; i < sampleW * sampleH; i++) {
+        const a = imgData[i * 4 + 3] / 255;
+        const lum = (0.299 * imgData[i * 4] + 0.587 * imgData[i * 4 + 1] + 0.114 * imgData[i * 4 + 2]) * a;
+        rawLum[i] = lum;
+        hist[Math.min(255, Math.floor(lum))]++;
+      }
+
+      const totalPx = sampleW * sampleH;
+      let acc = 0, pLow = 0, pHigh = 255;
+      for (let b = 0; b < 256; b++) {
+        acc += hist[b];
+        if (acc < totalPx * 0.03) pLow = b;
+        if (acc <= totalPx * 0.985) pHigh = b;
+      }
+      const range = Math.max(20, pHigh - pLow);
+
+      const norm = new Float32Array(sampleW * sampleH);
+      for (let i = 0; i < rawLum.length; i++) {
+        norm[i] = Math.max(0, Math.min(1, (rawLum[i] - pLow) / range));
+      }
+
+      // Unsharp mask brings out eyes, lashes, nose bridge, and smile without filling dark shadows
+      const sharpAmt = mode === "contrast" ? 1.75 : 1.25;
+      const enhanced = applyUnsharpMask(norm, sampleW, sampleH, sharpAmt);
+
+      // Compute Sobel edges only if sketch mode is chosen
+      let edges = null;
+      if (mode === "sketch") {
+        edges = new Float32Array(sampleW * sampleH);
+        for (let y = 1; y < sampleH - 1; y++) {
+          for (let x = 1; x < sampleW - 1; x++) {
+            const idx = y * sampleW + x;
+            const gx =
+              -norm[idx - sampleW - 1] + norm[idx - sampleW + 1]
+              - 2 * norm[idx - 1] + 2 * norm[idx + 1]
+              - norm[idx + sampleW - 1] + norm[idx + sampleW + 1];
+            const gy =
+              -norm[idx - sampleW - 1] - 2 * norm[idx - sampleW] - norm[idx - sampleW + 1]
+              + norm[idx + sampleW - 1] + 2 * norm[idx + sampleW] + norm[idx + sampleW + 1];
+            edges[idx] = Math.min(1, Math.hypot(gx, gy) * 1.15);
+          }
+        }
+      }
+
+      const { portraitSize, originX, originY } = getPortraitLayout();
+
+      // Adaptive fine hex grid (~78 dots across) for crisp detail at smooth 60fps
+      let gridCols = 78;
+      let pts = [];
+      const cut = thresholdPct / 100;
+
+      // Retry with slightly wider grid if portrait has too many bright pixels (keeps frame rate silky)
+      for (let attempt = 0; attempt < 3; attempt++) {
+        pts = [];
+        const step = sampleW / gridCols;
+        const screenGap = portraitSize / gridCols;
+
+        let rowIdx = 0;
+        for (let y = 2; y < sampleH - 2; y += step * 0.90) {
+          const xOffset = (rowIdx % 2) * (step * 0.5);
+          rowIdx++;
+
+          for (let x = 2 + xOffset; x < sampleW - 2; x += step) {
+            const ix = Math.floor(x);
+            const iy = Math.floor(y);
+            const idx = iy * sampleW + ix;
+
+            // Soft oval vignette so edges dissolve gracefully into the night sky
+            const nx = (x / sampleW - 0.5) * 2;
+            const ny = (y / sampleH - 0.5) * 2;
+            const dist = Math.hypot(nx * 1.04, ny * 0.96);
+            if (dist > 0.98) continue;
+            const vignette = Math.max(0, 1 - Math.pow(dist / 0.98, 3.6));
+
+            let tone = enhanced[idx];
+            if (mode === "contrast") {
+              // S-curve contrast pushes shadows darker & highlights crisper
+              tone = tone < 0.5
+                ? 2 * tone * tone
+                : 1 - Math.pow(-2 * tone + 2, 2) / 2;
+            } else if (mode === "sketch") {
+              tone = Math.max(edges[idx] * 1.1, norm[idx] * 0.35);
+            }
+
+            const score = tone * vignette;
+            if (score <= cut) continue;
+
+            // Map remaining tonal range smoothly so dim areas stay small & subtle
+            const t = Math.max(0, Math.min(1, (score - cut) / Math.max(0.05, 1 - cut)));
+            const brightness = 0.22 + Math.pow(t, 1.15) * 0.78;
+            // Dot core diameter stays proportional to brightness — NEVER merges into a solid blob
+            const coreRadius = screenGap * (0.20 + Math.pow(t, 0.85) * 0.28);
+
+            let coreColor = null;
+            let glowColor = null;
+            if (colorMode === "color") {
+              // Lift natural photo color slightly for glowing LED feel in dark sky
+              const r0 = imgData[idx * 4];
+              const g0 = imgData[idx * 4 + 1];
+              const b0 = imgData[idx * 4 + 2];
+              const boost = 1.08 + t * 0.22;
+              const rr = Math.min(255, Math.round(r0 * boost + 12));
+              const gg = Math.min(255, Math.round(g0 * boost + 10));
+              const bb = Math.min(255, Math.round(b0 * boost + 8));
+              coreColor = `rgb(${rr},${gg},${bb})`;
+              glowColor = `rgba(${rr},${gg},${bb},0.28)`;
+            }
+
+            pts.push({
+              x: originX + (x / sampleW) * portraitSize,
+              y: originY + (y / sampleH) * portraitSize,
+              brightness,
+              coreRadius,
+              coreColor,
+              glowColor,
+              isName: false
+            });
+          }
+        }
+
+        if (pts.length <= 3200) break;
+        gridCols = Math.floor(gridCols * 0.88);
+      }
+
+      return pts;
+    }
+
+    /* ============================================================
+       CRISP DRONE TYPOGRAPHY (SOLID SEMI-BOLD LETTERS)
+       ============================================================ */
+    function measureTrackedText(ctx2d, text, tracking) {
+      if (!text) return 0;
+      let width = 0;
+      for (let i = 0; i < text.length; i++) {
+        width += ctx2d.measureText(text[i]).width;
+        if (i < text.length - 1) width += tracking;
+      }
+      return width;
+    }
+
+    function drawTrackedText(ctx2d, text, centerX, centerY, tracking) {
+      const totalW = measureTrackedText(ctx2d, text, tracking);
+      let cursorX = centerX - totalW / 2;
+      ctx2d.textAlign = "left";
+      ctx2d.textBaseline = "middle";
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        ctx2d.fillText(ch, cursorX, centerY);
+        cursorX += ctx2d.measureText(ch).width + tracking;
+      }
+    }
+
+    function splitTitleLines(rawStr) {
+      const clean = (rawStr || "").trim().toUpperCase();
+      if (!clean) return [];
+
+      if (/[\n|]/.test(clean)) {
+        return clean.split(/\n|\|/).map(s => s.trim()).filter(Boolean).slice(0, 3);
+      }
+
+      if (clean.length > 13 && clean.includes(" ")) {
+        const hbMatch = clean.match(/^(HAPPY\s+BIRTHDAY)\s+(.+)$/);
+        if (hbMatch) return [hbMatch[1], hbMatch[2]];
+
+        const words = clean.split(/\s+/);
+        let bestIdx = 1;
+        let bestDiff = Infinity;
+        for (let i = 1; i < words.length; i++) {
+          const diff = Math.abs(words.slice(0, i).join(" ").length - words.slice(i).join(" ").length);
+          if (diff < bestDiff) {
+            bestDiff = diff;
+            bestIdx = i;
+          }
+        }
+        return [words.slice(0, bestIdx).join(" "), words.slice(bestIdx).join(" ")];
+      }
+
+      return [clean];
+    }
+
+    function extractNamePoints(nameStr) {
+      const lines = splitTitleLines(nameStr);
+      if (lines.length === 0) return [];
+
+      const tw = 1400;
+      const off = document.createElement("canvas");
+      const octx = off.getContext("2d", { willReadFrequently: true });
+
+      const maxWidth = tw - 110;
+      const baseFontSizes = lines.map((line, i) => {
+        if (lines.length === 2 && i === 1 && line.length <= 12) return 124;
+        if (lines.length === 1) return 114;
+        return 90;
+      });
+
+      const fittedSizes = lines.map((line, i) => {
+        let fs = baseFontSizes[i];
+        while (fs > 40) {
+          octx.font = `600 ${fs}px Montserrat, Arial, sans-serif`;
+          const tracking = fs * 0.14;
+          if (measureTrackedText(octx, line, tracking) <= maxWidth) break;
+          fs -= 2;
+        }
+        return fs;
+      });
+
+      const lineHeights = fittedSizes.map(fs => fs * 1.38);
+      const totalH = Math.ceil(lineHeights.reduce((a, b) => a + b, 0) + 50);
+
+      off.width = tw;
+      off.height = totalH;
+
+      octx.fillStyle = "#ffffff";
+      let currentY = 25;
+      lines.forEach((line, i) => {
+        const fs = fittedSizes[i];
+        const lh = lineHeights[i];
+        octx.font = `600 ${fs}px Montserrat, Arial, sans-serif`;
+        drawTrackedText(octx, line, tw / 2, currentY + lh / 2, fs * 0.14);
+        currentY += lh;
+      });
+
+      const data = octx.getImageData(0, 0, tw, totalH).data;
+      const { portraitSize, originY } = getPortraitLayout();
+
+      const targetW = Math.min(W * 0.90, 560);
+      const targetH = targetW * (totalH / tw);
+      const startX = W / 2 - targetW / 2;
+      const startY = originY + portraitSize + Math.max(16, H * 0.028);
+
+      // Tight uniform grid ensures thin strokes in HAPPY BIRTHDAY stay 100% solid
+      const desiredScreenSpacing = Math.max(2.1, Math.min(2.7, targetW / 162));
+      const step = Math.max(3, Math.round((desiredScreenSpacing / targetW) * tw));
+      const actualScreenSpacing = (step / tw) * targetW;
+      const textCoreRadius = actualScreenSpacing * 0.65;
+
+      const pts = [];
+      for (let y = 0; y < totalH; y += step) {
+        for (let x = 0; x < tw; x += step) {
+          const alpha = data[(y * tw + x) * 4 + 3];
+          if (alpha > 95) {
+            pts.push({
+              x: startX + (x / tw) * targetW,
+              y: startY + (y / totalH) * targetH,
+              brightness: 0.90 + (alpha / 255) * 0.10,
+              coreRadius: textCoreRadius,
+              coreColor: null,
+              glowColor: null,
+              isName: true
+            });
+          }
+        }
+      }
+
+      return pts;
+    }
+
+    /* ============================================================
+       DRONE SWARM BUILDER & CHOREOGRAPHY
+       ============================================================ */
+    function easeInOutCubic(t) {
+      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function buildDroneShow() {
+      const source = loadedImage || createFallbackPortraitCanvas();
+      const portraitPts = extractPortraitPoints(
+        source,
+        CONFIG.mode,
+        CONFIG.threshold,
+        CONFIG.photoZoom,
+        CONFIG.colorMode
+      );
+      const namePts = extractNamePoints(CONFIG.name);
+      const allTargets = portraitPts.concat(namePts);
+
+      const total = Math.max(allTargets.length, 1500);
+      const sphereRadius = Math.min(W, H) * 0.23;
+      const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+
+      for (let i = allTargets.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [allTargets[i], allTargets[j]] = [allTargets[j], allTargets[i]];
+      }
+
+      drones = [];
+      for (let i = 0; i < total; i++) {
+        const u = i / total;
+        const startX = W * 0.08 + u * W * 0.84 + (Math.random() - 0.5) * 28;
+        const startY = H - 18 + Math.random() * 42;
+
+        const waveAngle = u * Math.PI * 2.2;
+        const waveX = W * 0.14 + u * W * 0.72 + (Math.random() - 0.5) * 80;
+        const waveY = H * 0.50 - Math.sin(waveAngle) * H * 0.14 + (Math.random() - 0.5) * 70;
+
+        const sy = 1 - (i / (total - 1)) * 2;
+        const rad = Math.sqrt(Math.max(0, 1 - sy * sy));
+        const theta = goldenAngle * i;
+        const sx = Math.cos(theta) * rad * sphereRadius;
+        const sz = Math.sin(theta) * rad * sphereRadius;
+        const sphereY = sy * sphereRadius;
+
+        const scAngle = Math.random() * Math.PI * 2;
+        const scRadius = sphereRadius * (0.7 + Math.random() * 0.85);
+        const scatterX = W / 2 + Math.cos(scAngle) * scRadius;
+        const scatterY = H * 0.42 + Math.sin(scAngle) * scRadius * 0.82;
+
+        const target = allTargets[i];
+        const hasTarget = Boolean(target);
+
+        drones.push({
+          startX,
+          startY,
+          waveX,
+          waveY,
+          sx,
+          sy: sphereY,
+          sz,
+          scatterX,
+          scatterY,
+          tx: hasTarget ? target.x : W * Math.random(),
+          ty: hasTarget ? target.y : H * (0.08 + Math.random() * 0.6),
+          brightness: hasTarget ? target.brightness : 0,
+          coreRadius: hasTarget ? target.coreRadius : 1.2,
+          coreColor: hasTarget ? target.coreColor : null,
+          glowColor: hasTarget ? target.glowColor : null,
+          isName: hasTarget ? target.isName : false,
+          hasTarget,
+          delay: Math.random() * 0.55,
+          phase: Math.random() * Math.PI * 2,
+          sphereSprite: SPHERE_SPRITES[i % SPHERE_SPRITES.length]
+        });
+      }
+    }
+
+    function drawDrones(elapsed) {
+      const cx = W / 2;
+      const cy = H * 0.42;
+      const rotY = elapsed * 0.62;
+      const rotX = 0.25;
+      const cosY = Math.cos(rotY);
+      const sinY = Math.sin(rotY);
+      const cosX = Math.cos(rotX);
+      const sinX = Math.sin(rotX);
+
+      // Use additive glow during Launch & 3D Sphere, then switch to crisp source-over for Portrait & Text
+      const isSwarmPhase = elapsed < T_SCATTER_END + 0.8;
+      ctx.save();
+      ctx.globalCompositeOperation = isSwarmPhase ? "lighter" : "source-over";
+
+      for (const d of drones) {
+        let x, y, alpha = 1;
+
+        const rx = d.sx * cosY - d.sz * sinY;
+        const rz1 = d.sx * sinY + d.sz * cosY;
+        const ry = d.sy * cosX - rz1 * sinX;
+        const rz = d.sy * sinX + rz1 * cosX;
+        const perspective = 640 / (640 - rz);
+        const spX = cx + rx * perspective;
+        const spY = cy + ry * perspective;
+        const depthAlpha = Math.max(0.24, Math.min(1, (rz + 230) / 400));
+
+        if (elapsed < T_WAVE_END) {
+          const p = Math.max(0, Math.min(1, (elapsed - d.delay * 0.85) / (T_WAVE_END - 0.65)));
+          const e = easeInOutCubic(p);
+          x = lerp(d.startX, d.waveX, e);
+          y = lerp(d.startY, d.waveY, e);
+          alpha = Math.min(1, p * 2.2) * 0.82;
+          const r = 3.8;
+          if (alpha > 0.02) {
+            ctx.globalAlpha = alpha;
+            ctx.drawImage(d.sphereSprite, x - r, y - r, r * 2, r * 2);
+          }
+          continue;
+        }
+
+        if (elapsed < T_SPHERE_END) {
+          const morphT = Math.max(0, Math.min(1, (elapsed - T_WAVE_END - d.delay * 0.48) / 2.1));
+          const e = easeInOutCubic(morphT);
+          x = lerp(d.waveX, spX, e);
+          y = lerp(d.waveY, spY, e);
+          alpha = lerp(0.82, depthAlpha, e);
+          const r = lerp(3.8, 3.4 * perspective, e);
+          if (alpha > 0.02) {
+            ctx.globalAlpha = alpha;
+            ctx.drawImage(d.sphereSprite, x - r, y - r, r * 2, r * 2);
+          }
+          continue;
+        }
+
+        if (elapsed < T_SCATTER_END) {
+          const p = Math.max(0, Math.min(1, (elapsed - T_SPHERE_END) / (T_SCATTER_END - T_SPHERE_END)));
+          const e = easeInOutCubic(p);
+          x = lerp(spX, d.scatterX, e);
+          y = lerp(spY, d.scatterY, e);
+          alpha = lerp(depthAlpha, 0.68, e);
+          const r = 3.6;
+          if (alpha > 0.02) {
+            ctx.globalAlpha = alpha;
+            ctx.drawImage(d.sphereSprite, x - r, y - r, r * 2, r * 2);
+          }
+          continue;
+        }
+
+        // Portrait & Name Reveal Phase
+        const p = Math.max(0, Math.min(1, (elapsed - T_SCATTER_END - d.delay * 0.65) / (T_MORPH_END - T_SCATTER_END)));
+        const e = easeInOutCubic(p);
+
+        let floatX = 0, floatY = 0;
+        if (d.isName) {
+          floatY = Math.sin(elapsed * 1.4 + d.tx * 0.015) * 0.45 * e;
+        } else {
+          // Very subtle synchronized breathing keeps facial alignment razor-sharp
+          floatX = Math.sin(elapsed * 1.0 + d.ty * 0.012) * 0.28 * e;
+          floatY = Math.cos(elapsed * 0.9 + d.tx * 0.012) * 0.28 * e;
+        }
+
+        x = lerp(d.scatterX, d.tx, e) + floatX;
+        y = lerp(d.scatterY, d.ty, e) + floatY;
+        alpha = lerp(0.68, d.hasTarget ? d.brightness : 0, e);
+
+        if (alpha <= 0.03) continue;
+
+        const shimmer = d.isName
+          ? 0.92 + 0.08 * Math.sin(elapsed * 2.6 + d.tx * 0.03)
+          : 0.90 + 0.10 * Math.sin(elapsed * 2.4 + d.phase);
+        const finalAlpha = Math.min(1, alpha * shimmer);
+
+        if (d.isName) {
+          const spriteR = lerp(3.5, d.coreRadius * 2.15, e);
+          ctx.globalAlpha = finalAlpha;
+          ctx.drawImage(SPRITES.text, x - spriteR, y - spriteR, spriteR * 2, spriteR * 2);
+        } else if (d.coreColor && e > 0.35) {
+          // True Photo Color LED Mode (crisp core + gentle halo)
+          const r = lerp(1.6, d.coreRadius, e);
+          ctx.globalAlpha = finalAlpha;
+          if (r > 0.95) {
+            ctx.fillStyle = d.glowColor;
+            ctx.beginPath();
+            ctx.arc(x, y, r * 2.0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.fillStyle = d.coreColor;
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // Classic Warm Gold Shaded LED Mode (tight non-blowing-out pinpoint sprite)
+          const spriteR = lerp(3.4, d.coreRadius * 2.25, e);
+          ctx.globalAlpha = finalAlpha;
+          ctx.drawImage(SPRITES.portraitGold, x - spriteR, y - spriteR, spriteR * 2, spriteR * 2);
+        }
+      }
+
+      ctx.restore();
+    }
+
+    /* ============================================================
+       MUSIC CONTROL (SMOOTH FADE-IN)
+       ============================================================ */
+    let fadeTimer = null;
+
+    function playMusicWithFadeIn() {
+      if (!bgMusic.src) return;
+      clearInterval(fadeTimer);
+      bgMusic.currentTime = 0;
+      bgMusic.volume = 0;
+      bgMusic.muted = isMuted;
+
+      bgMusic.play().then(() => {
+        let vol = 0;
+        fadeTimer = setInterval(() => {
+          vol = Math.min(0.85, vol + 0.05);
+          bgMusic.volume = vol;
+          if (vol >= 0.85) clearInterval(fadeTimer);
+        }, 120);
+      }).catch(() => {});
+    }
+
+    musicToggleBtn.addEventListener("click", () => {
+      isMuted = !isMuted;
+      bgMusic.muted = isMuted;
+      musicToggleBtn.textContent = isMuted ? "🔇" : "🔊";
+    });
+
+    /* ============================================================
+       MAIN ANIMATION LOOP & CONTROLS
+       ============================================================ */
+    function readPanelIntoConfig() {
+      CONFIG.name = nameInput.value;
+      CONFIG.message = messageInput.value;
+      CONFIG.colorMode = colorModeSelect.value;
+      CONFIG.mode = modeSelect.value;
+      CONFIG.threshold = Number(thresholdSlider.value);
+      CONFIG.photoZoom = Number(zoomSlider.value);
+    }
+
+    function startShow(skipIntro = false) {
+      startOverlay.classList.add("hidden");
+      settingsPanel.classList.remove("open");
+      messageContainer.classList.remove("visible");
+
+      messageText.textContent = CONFIG.message;
+      buildDroneShow();
+      showStarted = true;
+      showStartTime = skipIntro
+        ? performance.now() - (T_MORPH_END + 0.6) * 1000
+        : performance.now();
+
+      if (skipIntro && CONFIG.message.trim() !== "") {
+        messageContainer.classList.add("visible");
+      } else {
+        playMusicWithFadeIn();
+      }
+    }
+
+    function animate(now) {
+      const sec = now * 0.001;
+      drawSkyAndStars(sec);
+      updateAndDrawFireworks(now);
+      drawCitySkyline(sec);
+
+      if (showStarted) {
+        const elapsed = (now - showStartTime) * 0.001;
+        drawDrones(elapsed);
+
+        if (elapsed > T_MORPH_END + 0.25 && CONFIG.message.trim() !== "") {
+          messageContainer.classList.add("visible");
+        }
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    startBtn.addEventListener("click", () => startShow(false));
+    replayBtn.addEventListener("click", () => startShow(false));
+
+    if (openSetupBtn) openSetupBtn.addEventListener("click", () => settingsPanel.classList.add("open"));
+    if (settingsBtn) settingsBtn.addEventListener("click", () => settingsPanel.classList.toggle("open"));
+    closeSettingsBtn.addEventListener("click", () => settingsPanel.classList.remove("open"));
+
+    thresholdSlider.addEventListener("input", () => {
+      thresholdVal.textContent = thresholdSlider.value;
+    });
+
+    zoomSlider.addEventListener("input", () => {
+      zoomVal.textContent = Number(zoomSlider.value).toFixed(2);
+    });
+
+    imageUpload.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        loadedImage = img;
+      };
+      img.src = url;
+    });
+
+    musicUpload.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      bgMusic.src = URL.createObjectURL(file);
+    });
+
+    previewBtn.addEventListener("click", () => {
+      readPanelIntoConfig();
+      startShow(true);
+    });
+
+    applyBtn.addEventListener("click", () => {
+      readPanelIntoConfig();
+      startShow(false);
+    });
+
+    function initConfigAssets() {
+      if (CONFIG.musicSrc) {
+        bgMusic.src = CONFIG.musicSrc;
+      }
+      if (CONFIG.imageSrc) {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => {
+          loadedImage = img;
+          if (showStarted) buildDroneShow();
+        };
+        img.src = CONFIG.imageSrc;
+      }
+    }
+
+    window.addEventListener("resize", resize);
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        resize();
+      });
+    } else {
+      resize();
+    }
+    initConfigAssets();
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
